@@ -28,15 +28,15 @@ if($deviceId) {
 
 
 ?>
-
-
-<!DOCTYPE html>
+ 
 <html>
 <head>
+    <link rel="icon" type="image/x-icon" href="./favicon.ico" /><script>window.timezone ='America/New_York'</script>
     <title>Device Fast Communication</title>
     <script>
       let cryptoKey = "<?php echo $cryptoKey?>";
       let host = "<?PHP echo $_SERVER['HTTP_HOST']; ?>";
+      window.timezone ="<?PHP echo $timezone; ?>"
     </script>
     <script src='tablesort.js?version=1777640125'></script>
     <script src='tool.js?version=1777640125'></script>

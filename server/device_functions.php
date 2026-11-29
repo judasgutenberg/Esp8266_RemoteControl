@@ -3346,9 +3346,10 @@ function serverConsole($value = "",  $format = "") {
 	    'label' => 'Command',
       'name' => "value",
       'type' => 'text',
+      'no_syntax_highlighting' => true,
       'value' => "",
 	    'width' => 600,
-      'height' => 20,
+      'height' => 50,
       'error' =>  $errorContent 
     ]
 

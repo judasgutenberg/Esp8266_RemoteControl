@@ -2983,6 +2983,7 @@ function executeServerConsole() {
 			const dataString = xmlhttp.responseText;
 			const data = JSON.parse(dataString);
 			//console.log(data);
+			serverConsole.innerHTML += "<div class='serverconsolecommand' onclick='copyServerCommand(event)'>" + value + "</div>";
 			serverConsole.innerHTML += data["stdout"];
 			errorBlurb.innerHTML = data["stderr"];
 			serverConsole.scrollTop = serverConsole.scrollHeight;
@@ -2994,7 +2995,13 @@ function executeServerConsole() {
 	xmlhttp.send();
 }
 
- 
+function copyServerCommand(event){
+	const valuePlace = document.getElementById("id-value");
+    const text = event.currentTarget.innerText;
+	console.log(text);
+    valuePlace.value = text;
+
+}
 
 
   ///////////////////////////

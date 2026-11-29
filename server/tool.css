@@ -769,3 +769,8 @@ ul {
 	overflow: auto;
 
 }
+
+.serverconsolecommand {
+	color:#66CCFF;
+	font-weight: bold
+}
