@@ -3081,8 +3081,17 @@ function utilities($viewMode = "list") {
           'values' => [10, 20, 40, 60, 100, 200, 500, 1000, 2000, 5000, 10000]
         ] 
       ]
-    ]
-    ,
+    ],
+    [
+      'label' => 'Server Console',
+      'url' => '?table=utilities&action=serverconsole&output_format=form&value=',
+      'description' => "Just like an ssh connection, though perhaps with limitations.",
+      'action' => 'serverConsole("<value/>", "<output_format/>")',
+      'key' => 'serverconsole',
+      'role' => "super",
+      'start_in_action' => true,
+      'skip_confirmation' => true
+    ],
     [
       'label' => 'Get Invitation Link to Create User for Tenant',
       'url' => '?table=utilities&action=tenantlink',
@@ -3310,6 +3319,46 @@ function copyTemplatesToTenant($tenantId, $tablesString){
     }
   }
  
+}
+
+   
+
+      
+function serverConsole($value = "",  $format = "") {
+  global $user;
+  $submitLabel = "Execute";
+  $result = $value;
+  $errorContent = "";
+  //var_dump($value);
+  if($value != "") {
+    //echo "<BR>value: " . $value;
+    $resultArray = runBackendCommand($value);//
+    $resultContent = $resultArray['stdout'];
+    $errorContent = $resultArray['stderr'];
+    if($format == "json") {
+      die(json_encode($resultArray));
+    }
+    $result .=  "\n<BR>" . $resultContent . "\n<BR>";// . $errorContent ;
+    //echo "<BR>result: " . $result;
+  }
+  $formData = array(
+      [
+	    'label' => 'Command',
+      'name' => "value",
+      'type' => 'text',
+      'value' => "",
+	    'width' => 600,
+      'height' => 20,
+      'error' =>  $errorContent 
+    ]
+
+    );
+  $form = genericForm($formData, $submitLabel, "Saving...", "interceptServerConsoleSubmit()");
+  //$form .= "<div class='listtitle'>Results</div>";
+  $form .= "<div>Directory: <span class='dirblurb' id='dirblurb'></span></div>";
+  $form .= "<div  class='genericformerror' id='servererror'></div>";
+  $form .= "<div class='serverconsole' id='serverconsole'>" . $result . "</div>";
+  return $form;
 }
 
 function cancelInstantCommand($commandLogId, $formattedDateTime){

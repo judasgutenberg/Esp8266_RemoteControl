@@ -2951,7 +2951,48 @@ if (form) {
   });
 }
 
+function interceptServerConsoleSubmit(){
+ const submitBtn = document.querySelector('input[name="action"][type="submit"]');
 
+  // Make sure the element actually exists on the page before modifying it
+  if (submitBtn) {
+    // Remove any inline onclick handlers if they exist
+    submitBtn.removeAttribute("onclick");
+
+    // Add the new click behavior
+    submitBtn.addEventListener("click", function(event) {
+      // Prevent the form from submitting and reloading the page
+      event.preventDefault(); 
+      
+      // Run your custom function
+      executeServerConsole();
+    });
+  }
+}
+
+function executeServerConsole() {
+	const value = document.getElementById("id-value").value;
+	const serverConsole = document.getElementById("serverconsole");
+	const errorBlurb = document.getElementById("servererror");
+	const dirBlurb = document.getElementById("dirblurb");
+	
+	let xmlhttp = new XMLHttpRequest();
+	xmlhttp.onreadystatechange = function() {
+		//console.log("did" + xmlhttp.readyState + " " +xmlhttp.status  );
+		if (xmlhttp.readyState == 4 && xmlhttp.status == 200) {
+			const dataString = xmlhttp.responseText;
+			const data = JSON.parse(dataString);
+			//console.log(data);
+			serverConsole.innerHTML += data["stdout"];
+			errorBlurb.innerHTML = data["stderr"];
+			serverConsole.scrollTop = serverConsole.scrollHeight;
+			dirBlurb.innerHTML = data["directory"];
+		}
+	};
+	let url = "?action=serverconsole&table=utilities&output_format=json&value=" + encodeURIComponent(value); 
+	xmlhttp.open("GET", url, true);
+	xmlhttp.send();
+}
 
  
 
@@ -3026,7 +3067,7 @@ window.onload = function() {
     });
 
 };
-  
+
   
 //////////////////////////////
 function colorizeByHash(mode, text, limit, property = "color", colorPartOne = 65, colorPartTwo = 65) {

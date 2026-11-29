@@ -759,3 +759,13 @@ a:hover{
 ul { 
 	list-style: none; }
 
+
+.serverconsole{
+	background-color:black;
+	color: white;
+   	white-space: pre;
+	font-family: courier;
+	height: 400px;
+	overflow: auto;
+
+}

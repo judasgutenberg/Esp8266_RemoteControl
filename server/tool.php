@@ -363,18 +363,22 @@ if ($user) {
     $action = gvfa('action', $_GET); //$_POST will have this as "run"
     
     $data = json_decode(gvfw("_data")); //don't actually need this
+    $foundOutputFormat = gvfw('output_format');
     $foundData = getUtilityInfo($action); 
- 
     if ($foundData) {
       $role = gvfa("role", $foundData);
       $path = gvfa("path", $foundData);
       $friendlyName = gvfa("friendly_name", $foundData);
       $outputFormat = gvfa("output_format", $foundData);
-      if($_POST && (gvfa("action", $foundData) || $outputFormat)) { // ||  (gvfa("action", $foundData) && gvfa("form", $foundData))
+      if($foundOutputFormat){
+        $outputFormat = $foundOutputFormat;
+      }
+      $startInAction = gvfa("start_in_action", $foundData, false);
+      if(($_POST || $startInAction) && (gvfa("action", $foundData) || $outputFormat)) { // ||  (gvfa("action", $foundData) && gvfa("form", $foundData))
         $out .= "<div class='issuesheader'>" .  gvfa("label", $foundData)  . "</div>";
         //dealing with a utility that has a form
         $role = gvfa("role", $foundData);
-        if (canUserDoThing($user, $role) && ($action || $outputFormat)) { //don't actually need to do this here any more
+        if (canUserDoThing($user, $role) && ($action || $outputFormat || $startInAction )) { //don't actually need to do this here any more
           if (array_key_exists("sql", $foundData)) { //allows the guts of a report to work as a utility
             $sql = $foundData["sql"];
             $sql =  tokenReplace($sql, $_POST);
@@ -394,11 +398,18 @@ if ($user) {
               $redirect = true;
               $codeToRun = "";
               if($foundData["action"]) {
-                $codeToRun = tokenReplace($foundData["action"], $_GET);
-                $codeToRun = tokenReplace($codeToRun, $_POST) . ";";
+                //var_dump($_GET);
+                //echo "<Br>---<BR>";
+                //var_dump($_POST);
+                //$codeToRun = tokenReplace($foundData["action"], $_POST) . ";";
+                $codeToRun =  tokenReplace($foundData["action"], $_POST, "",   "<", "/>", true);
+                $codeToRun = tokenReplace($codeToRun, $_GET, "",   "<", "/>", true);
                 $codeToRun = tokenReplace($codeToRun, $user) . ";";
               }
+              $codeToRun = tokenReplace($codeToRun, ["error"=>""]) . ";";
+              
               //echo $codeToRun ;
+              //var_dump($_POST);
               if(strpos($codeToRun, ">") !== false || checkPhpFunctionCallIsBogus($codeToRun)){
                 $errors["generic"] = "You must enter all the necessary data in the utility form.";
                 $out .= "Error: " . $errors["generic"]  . "\n";
@@ -414,7 +425,13 @@ if ($user) {
                     download($path, $friendlyName);
                     die();
                   } else {
-                    $out .= "<pre>" . $result . "</pre>";
+                    if($outputFormat == "bare" || $outputFormat == "json" ){
+                      die($result);
+                    } else if ($outputFormat == "") {
+                      $out .=  "<pre>" . $result . "<pre>";
+                    } else {
+                      $out .=   $result;
+                    }
                   } 
                 }
                 catch(ParseError $error) { //this shit does not work. does try/catch ever work in PHP?
@@ -430,6 +447,7 @@ if ($user) {
           }
         }
       } else if ($action) {
+ 
         if (!gvfa("form", $foundData) && !gvfa("front_end_js", $foundData)){
           $out .= "<div class='issuesheader'>" .  gvfa("label", $foundData)  . "</div>";
           $out .= "<form method='post'><input name='run' type='submit' value='run'/></form>"; //make a quick and dirty form

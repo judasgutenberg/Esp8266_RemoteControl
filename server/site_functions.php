@@ -1922,6 +1922,9 @@ function tokenReplace($template, $data,  $tableName = "", $strDelimiterBegin = "
       if(!is_array($value)) {
         if($escapeValues){
           $value = str_replace('"', '\"', $value);
+
+          //$value = var_export((string)$value, true);
+ 
         }
         $template = str_replace($strDelimiterBegin . $key . $strDelimiterEnd, $value, $template);
       } else {
@@ -3924,4 +3927,217 @@ function hexDump(string $data, int $bytesPerLine = 16): string {
     return $out;
 }
 
+// For the web-based shell:
+function runBackendCommand($command, $timeout = 30) {
+    if (session_status() != PHP_SESSION_ACTIVE) {
+        session_start();
+    }
+    // Initialize working directory.
+    if (empty($_SESSION["shell_directory"])) {
+        $_SESSION["shell_directory"] = getcwd();
+    }
+    $directory = $_SESSION["shell_directory"];
+    // Run command and then report the resulting directory.
+    $command = "export TERM=xterm-256color;export CLICOLOR_FORCE=1;export FORCE_COLOR=1; cd " . escapeshellarg($directory) .
+               " && { " . $command . "; } ; " .
+               "echo; echo '__CURRENT_DIRECTORY__' ; pwd";
+
+    $descriptors = array(
+        0 => array("pipe", "r"),
+        1 => array("pipe", "w"),
+        2 => array("pipe", "w")
+    );
+    /*
+    $process = proc_open(
+      array("/usr/bin/script", "-q", "-c", "/bin/bash -c " .
+          escapeshellarg($command), "/dev/null"),
+      $descriptors,
+      $pipes
+    );
+    */
+    $process = proc_open(
+        array("/bin/bash", "-c", $command),
+        $descriptors,
+        $pipes
+    );
+
+
+    if (!is_resource($process)) {
+        return array(
+            "stdout" => "",
+            "stderr" => "Unable to start process",
+            "exit_code" => -1,
+            "timed_out" => false
+        );
+    }
+
+    fclose($pipes[0]);
+
+    stream_set_blocking($pipes[1], false);
+    stream_set_blocking($pipes[2], false);
+
+    $stdout = "";
+    $stderr = "";
+    $timedOut = false;
+    $exitCode = -1;
+    $start = microtime(true);
+
+    while (true) {
+        $status = proc_get_status($process);
+
+        if (!$status["running"]) {
+            $exitCode = $status["exitcode"];
+        }
+
+        $read = array();
+
+        if (!feof($pipes[1])) $read[] = $pipes[1];
+        if (!feof($pipes[2])) $read[] = $pipes[2];
+
+        if (count($read)) {
+            $write = null;
+            $except = null;
+
+            @stream_select($read, $write, $except, 0, 100000);
+
+            foreach ($read as $stream) {
+                $data = fread($stream, 8192);
+
+                if ($stream === $pipes[1]) {
+                    $stdout .= $data;
+                } else {
+                    $stderr .= $data;
+                }
+            }
+        }
+
+        if (!$status["running"] &&
+            feof($pipes[1]) &&
+            feof($pipes[2])) {
+            break;
+        }
+
+        if (microtime(true) - $start > $timeout) {
+            $timedOut = true;
+            proc_terminate($process);
+            break;
+        }
+    }
+
+    fclose($pipes[1]);
+    fclose($pipes[2]);
+    proc_close($process);
+
+    // Extract the new working directory.
+    if (!$timedOut &&
+        preg_match('/\n__CURRENT_DIRECTORY__\n(.*?)(?:\n|$)/s',
+                   $stdout, $matches)) {
+
+        $_SESSION["shell_directory"] = trim($matches[1]);
+
+        $stdout = preg_replace(
+            '/\n__CURRENT_DIRECTORY__\n.*$/s',
+            '',
+            $stdout
+        );
+    }
+
+    return array(
+        "stdout" => ansiToHtml($stdout),
+        "stderr" => ansiToHtml($stderr),
+        "exit_code" => $exitCode,
+        "timed_out" => $timedOut,
+        "directory" => $_SESSION["shell_directory"]
+    );
+}
  
+function ansiToHtml($text) {
+    return $text;
+    $colors = array(
+        30 => '#000000',
+        31 => '#cc0000',
+        32 => '#00aa00',
+        33 => '#aa8800',
+        34 => '#0000cc',
+        35 => '#aa00aa',
+        36 => '#00aaaa',
+        37 => '#cccccc',
+        90 => '#666666',
+        91 => '#ff4444',
+        92 => '#44cc44',
+        93 => '#ffff44',
+        94 => '#4488ff',
+        95 => '#ff44ff',
+        96 => '#44ffff',
+        97 => '#ffffff'
+    );
+
+    $output = "";
+    $style = array();
+
+    // Match ANSI SGR sequences.
+    $text = preg_replace_callback(
+        '/\x1B\[([0-9;]*)m/',
+        function($matches) use (&$output, &$style, $colors) {
+
+            $output .= '</span>';
+
+            $codes = $matches[1] === ""
+                ? array(0)
+                : explode(';', $matches[1]);
+
+            foreach ($codes as $code) {
+
+                $code = (int)$code;
+
+                if ($code == 0) {
+                    $style = array();
+                }
+                elseif ($code == 1) {
+                    $style['font-weight'] = 'bold';
+                }
+                elseif ($code == 4) {
+                    $style['text-decoration'] = 'underline';
+                }
+                elseif ($code == 22) {
+                    unset($style['font-weight']);
+                }
+                elseif ($code == 24) {
+                    unset($style['text-decoration']);
+                }
+                elseif ($code >= 30 && $code <= 37 ||
+                        $code >= 90 && $code <= 97) {
+                    if (isset($colors[$code])) {
+                        $style['color'] = $colors[$code];
+                    }
+                }
+                elseif ($code == 39) {
+                    unset($style['color']);
+                }
+                elseif ($code >= 40 && $code <= 47) {
+                    $style['background-color'] =
+                        $colors[$code - 10];
+                }
+                elseif ($code >= 100 && $code <= 107) {
+                    $style['background-color'] =
+                        $colors[$code - 10];
+                }
+                elseif ($code == 49) {
+                    unset($style['background-color']);
+                }
+            }
+
+            $css = "";
+
+            foreach ($style as $property => $value) {
+                $css .= $property . ':' . $value . ';';
+            }
+
+            return '<span style="' . $css . '">';
+        },
+        $text
+    );
+    // Close the final span.
+    $output .= $text . '</span>';
+    return $output;
+}
