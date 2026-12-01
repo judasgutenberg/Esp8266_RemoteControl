@@ -305,7 +305,7 @@ if ($user) {
       $parsedAdditionalParams = json_decode($additionalParams, true);
       $sql = tokenReplace($sql, $parsedAdditionalParams);
     }
-    $sql = setLimitClause($sql, 100);
+    $sql = setLimitClause($sql, 100, true);
     //echo $sql . "\n\n";
     //die();
     $result = replaceTokensAndQuery($sql, $user);

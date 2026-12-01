@@ -2641,7 +2641,7 @@ function getCurrentSolarDataFromCloud($tenant, $alwaysReturnData = false) {
 
 function getMostRecentInverterRecord($tenant){
   global $conn;
-  $sql = "SELECT w.name as weather, solar_power, load_power, grid_power, battery_percentage,  battery_power, battery_voltage, recorded, inverter_log_id FROM inverter_log i JOIN weather_condition w ON i.weather_condition_id=w.weather_condition_id AND w.tenant_id=i.tenant_id WHERE inverter_log_id = (SELECT MAX(inverter_log_id) FROM inverter_log WHERE tenant_id=<tenant_id/>) LIMIT 0,1";
+  $sql = "SELECT w.name as weather, solar_power, load_power, grid_power, battery_percentage,  battery_power, battery_voltage, recorded, inverter_log_id FROM inverter_log i JOIN weather_condition w ON i.weather_condition_id=w.weather_condition_id AND w.tenant_id=i.tenant_id WHERE w.tenant_id=<tenant_id/> ORDER BY inverter_log_id DESC LIMIT 0,1";
   $result = replaceTokensAndQuery($sql, $tenant);
 	if($result) {
 		$row = mysqli_fetch_array($result, MYSQLI_ASSOC);
@@ -2652,8 +2652,9 @@ function getMostRecentInverterRecord($tenant){
 function currentSensorData(){
   global $user;
   $out = "";
-  $sql = "SELECT w.name as weather, solar_power, load_power, grid_power, battery_percentage,  battery_power, battery_voltage, recorded, inverter_log_id FROM inverter_log i JOIN weather_condition w ON i.weather_condition_id=w.weather_condition_id AND w.tenant_id=i.tenant_id WHERE inverter_log_id = (SELECT MAX(inverter_log_id) FROM inverter_log WHERE tenant_id=<tenant_id/>) ";
+  $sql = "SELECT w.name as weather, solar_power, load_power, grid_power, battery_percentage,  battery_power, battery_voltage, recorded, inverter_log_id FROM inverter_log i JOIN weather_condition w ON i.weather_condition_id=w.weather_condition_id AND w.tenant_id=i.tenant_id  WHERE w.tenant_id=<tenant_id/>  ORDER BY inverter_log_id DESC LIMIT 0,1 ";
   $result = replaceTokensAndQuery($sql, $user);
+ 
   $out .= "<div class='listheader'>Inverter </div>";
   $energyInfo = array(
     [

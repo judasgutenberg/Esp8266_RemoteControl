@@ -2955,7 +2955,7 @@ function addWhereAndCondition($sql, $newCondition) {
     return trim($sql) . ($hasSemicolon ? ';' : '');
 }
 
-function setLimitClause($sql, $newLimit) {
+function setLimitClause($sql, $newLimit, $onlyIfNotOne= false) {
     if ($newLimit === null || $newLimit === '') {
         return $sql;
     }
@@ -2968,12 +2968,19 @@ function setLimitClause($sql, $newLimit) {
         $sql = rtrim($sql, ';');
     }
 
-    // Matches LIMIT 10, LIMIT 10, 20, or LIMIT 10 OFFSET 20 at the end of the query
-    $patternLimit = '/\bLIMIT\b\s+\d+(?:\s*(?:,|\bOFFSET\b)\s*\d+)?\s*$/i';
+    // Matches LIMIT 10, LIMIT 10, 20, or LIMIT 10 OFFSET 20
+    $patternLimit = '/\bLIMIT\b\s+(\d+)(?:\s*(?:,|\bOFFSET\b)\s*\d+)?\s*$/i';
 
-    if (preg_match($patternLimit, $sql)) {
+    if (preg_match($patternLimit, $sql, $matches)) {
+
+        // If onlyIncrease, preserve LIMIT 1
+        if ($onlyIfNotOne && (int)$matches[1] <= 1) {
+            return trim($sql) . ($hasSemicolon ? ';' : '');
+        }
+
         // Replace existing LIMIT clause
         $sql = preg_replace($patternLimit, "LIMIT $newLimit", $sql);
+
     } else {
         // Append LIMIT to the end
         $sql .= " LIMIT $newLimit";

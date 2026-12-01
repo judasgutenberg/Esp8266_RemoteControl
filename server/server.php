@@ -163,6 +163,7 @@ if($_REQUEST) {
 		//echo $timeString . "<=known to backend";
 		//$timeString = "0123227";
 		$storagePassword = simpleDecrypt2($encryptedKey2, $data,  $timeString, $encryptionScheme);
+
 	}
 	//die($storagePassword . " : " . time() . " ; " . $checksum . "?=" . $x  . " : " . urlencode($data));
 	//var_dump($user);
@@ -183,6 +184,9 @@ if($_REQUEST) {
 	}
 
 	$canAccessData = array_search($deviceId, $deviceIds) !== false  || ($user  && in_array($mode, $deviceFreeAcceptableModes) ) ;//old way: array_key_exists("storagePassword", $_REQUEST) && $storagePassword == $_REQUEST["storagePassword"];
+	if(!$canAccessData) {
+		logSql($deviceId . " : " . $storagePassword ,  "badstoragepasswords.txt");
+	}
 	//also make sure we are using https if required
 	$canAccessData = $canAccessData && (in_array($mode, $requireHttps) && $_SERVER['HTTPS'] == "on"  || !in_array($mode, $requireHttps));
 	//var_dump($canAccessData);
@@ -469,11 +473,13 @@ if($_REQUEST) {
       
 			if($mode=="kill") {
 				$method  = "kill";
-			} else if (beginsWith($mode, "getDevices")) {
+			} else if (beginsWith(strtolower($mode), "getdevices")) {
 				
 				$deviceIdsToUse = $deviceIds;
 				if($deviceIdsPassedIn) {
 					$deviceIdsToUse = explode("*", $deviceIdsPassedIn);
+				} else {
+					$deviceIdsToUse = explode("*", $data);
 				}
 				$sql = "SELECT ip_address, name, device_id FROM device  WHERE device_id IN (" . implode("," , $deviceIdsToUse) . ") ORDER BY NAME ASC";
 				//echo $sql;
@@ -495,8 +501,8 @@ if($_REQUEST) {
 					}
 					$out["devices"] = $rows;
 				}
-			} else if ($mode=="getEnergyInfo"){ //this gets critical SolArk data for possible use automating certain things
-				$energyInfo = null; //getCurrentSolarDataFromCloud($tenant);
+			} else if (strtolower($mode) == "getenergyinfo"){ //this gets critical SolArk data for possible use automating certain things
+				$energyInfo =  getMostRecentInverterRecord($tenant);// null; //getCurrentSolarDataFromCloud($tenant);
 				$out["energy_info"] = [];
 				if($energyInfo){
 					if(gvfa("errors", $energyInfo)){
