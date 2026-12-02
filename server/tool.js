@@ -66,15 +66,16 @@
   function formSubmitTasks() {
     if(onSubmitManyToManyItems){
       for(const item of onSubmitManyToManyItems){
-      if(document.getElementById("dest_" + item)){
-        for(const option of document.getElementById("dest_" + item).options) {
-        //values.push(option.value);
-        option.selected = true;
-        console.log(option);
-        }
-      }
+		if(document.getElementById("dest_" + item)){
+			for(const option of document.getElementById("dest_" + item).options) {
+				//values.push(option.value);
+				option.selected = true;
+				
+			}
+		}
       }
     }
+	return false;
   }
   
   function valueExistsElsewhere(table, formElementName, pkName, pkValue, nameColumnName) {

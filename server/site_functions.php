@@ -438,7 +438,7 @@ function generateFormElements($parentKey, $data, $templateArray = [], $prefix = 
           //echo "<P>";
           //echo"<HR>";
           //var_dump(gvfa("template", $item));
-          $formElements .= genericFormItem($item, null, $guessAtTable, $guessAtPk, $textAreaIds, null,  $data, $prefix . $parentKey . "|" . $count . "|");
+          $formElements .= genericFormItem($item, null, $onSubmitManyToManyItems, $guessAtTable, $guessAtPk, $textAreaIds, null,  $data, $prefix . $parentKey . "|" . $count . "|");
       } else if (is_array($value)) {
           // Recursively generate form elements for arrays
           $formElements .= '<div class="genericformelementlabel" for="' . $key . '">' . camelCaseToWords($key) . "</div>\n";
@@ -458,7 +458,7 @@ function generateFormElements($parentKey, $data, $templateArray = [], $prefix = 
             }
           }
           //var_dump($item);
-          $formElements .= genericFormItem($item, $columnCount, $guessAtTable, $guessAtPk, $textAreaIds, $user, $data, $prefix . $parentKey . "|");
+          $formElements .= genericFormItem($item, $columnCount,  $onSubmitManyToManyItems, $guessAtTable, $guessAtPk, $textAreaIds, $user, $data, $prefix . $parentKey . "|");
           // Create an input field for non-array values
           /*
           $calculatedWidth = strlen($value) * 8;
@@ -825,7 +825,7 @@ function setFormDataErrorByName(array &$data, $name, $error) {
     return false; // no matching record found
 }
 
-function genericFormItem($datum, $columnCount, &$guessAtTable, &$guessAtPk, &$textareaIds, $user, &$data, $formItemNamePrefix = "") {
+function genericFormItem($datum, $columnCount, &$onSubmitManyToManyItems, &$guessAtTable, &$guessAtPk, &$textareaIds, $user, &$data, $formItemNamePrefix = "") {
     global $conn;
     $out = "";
     $label = gvfa("label", $datum);
@@ -1035,6 +1035,7 @@ function genericFormItem($datum, $columnCount, &$guessAtTable, &$guessAtPk, &$te
         }
         $out .= "\n\t\t</select>";
         $onSubmitManyToManyItems[] = $formItemNamePrefix  . $name;
+        //var_dump($onSubmitManyToManyItems);
         $out .= "</div>\n"; 
         $out .= "<div class='manytomanytools'>\n";
         $out .= "<input id='havechangedmanytomany' name='_have_changed_many_to_many' value=0 type='hidden' />";
@@ -1138,7 +1139,7 @@ function genericForm($data, $submitLabel, $waitingMesasage = "Saving...", $onloa
   $guessAtTable = "";
   $guessAtPk = "";
 	foreach($data as &$datum) {
-    $out .= genericFormItem($datum, $columnCount, $guessAtTable, $guessAtPk, $textareaIds, $user, $data, "");
+    $out .= genericFormItem($datum, $columnCount, $onSubmitManyToManyItems,$guessAtTable, $guessAtPk, $textareaIds, $user, $data, "");
     $columnCount++;
 	}
 	$out .= "<div class='genericformelementlabel'><input name='action' id='action' value='" .  $submitLabel. "' type='submit'/></div>\n";
@@ -2416,7 +2417,7 @@ function insertUpdateSql($conn, $tableName, $primaryKey, $data) {
         if($type == "many-to-many"  &&  gvfw("_have_changed_many_to_many") == 1) {
           $mappingTable = gvfa("mapping_table", $datum);
           $countingColumn = gvfa("counting_column", $datum);
-          $existingIds = gvfw("_dest" . column . "_old_many_to_many");
+          $existingIds = gvfw("_dest" . $column . "_old_many_to_many");
           //need to calculate $goneIds and $newIds
           $laterSql .= "\nDELETE FROM " . $mappingTable . " WHERE <whereclause/> ";
           //$laterSql .= " AND " . $column . " IN (" . $goneIds . ")";
@@ -2427,7 +2428,13 @@ function insertUpdateSql($conn, $tableName, $primaryKey, $data) {
           $count = 1;
           $extraM2MColumns = "";
           $extraM2MValues = "";
-          //var_dump($value);
+          /*
+          echo $column . "\n";
+          echo "<br><br>\n\n";
+          var_dump($_POST);
+          echo "<br><br>\n\n";
+          var_dump($value);
+          */
           if($value){;
             foreach($value as $valueItem){
               if($countingColumn) {
