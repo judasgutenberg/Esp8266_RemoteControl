@@ -3953,7 +3953,7 @@ function runBackendCommand($command, $timeout = 30) {
     $directory = $_SESSION["shell_directory"];
     // Run command and then report the resulting directory.
     $command = "export TERM=xterm-256color;export CLICOLOR_FORCE=1;export FORCE_COLOR=1; cd " . escapeshellarg($directory) .
-               " && { " . $command . "; } ; " .
+               " && { " . trim($command) . "; } ; " .
                "echo; echo '__CURRENT_DIRECTORY__' ; pwd";
 
     $descriptors = array(
@@ -3970,7 +3970,7 @@ function runBackendCommand($command, $timeout = 30) {
     );
     */
     $process = proc_open(
-        array("/bin/bash", "-c", $command),
+        array("/bin/bash", "-c", trim($command)),
         $descriptors,
         $pipes
     );
