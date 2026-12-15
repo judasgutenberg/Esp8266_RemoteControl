@@ -40,7 +40,7 @@ My use-case for this system is an off-grid Adirondack cabin that nevertheless ha
 ## Database Design
 I have tried to conform to a consistent naming convention in the database. I use snake_case and solitary primary keys end with "_id."  Compound primary keys are only used on a handful of tables, and the makeshift framework I am using to present web-based administrative tools generally does not expect compound primary keys (and so cannot edit tables with them).  That said, there are a few tables where tenant_id is part of a compound primary key.  This includes the table <b>sensor</b>, and I have made the framework capable of editing records belonging to such tables.   The framework also provides tools to add records to tables having compound primary keys that provide mapping functions (such as device_sensor).
 
-Note that all the databases referred to are MySQL databases that exist entirely on a server somewhere on the internet (or locally in your local network, if you choose to work that way).  No databases are implemented on actual microcontrollers or in web browsers.
+Note that all the databases referred to are MySQL databases that exist entirely on a server somewhere on the internet (or locally in your local network, if you choose to work that way).  No true relational databases are implemented on actual microcontrollers or in web browsers.
 
 Most of the administrative tools are function calls in the device_functions.php file.  These mostly consist of hardcoded PHP arrays that conclude with a call to genericTable() or genericForm(), making it very easy to change how they behave by configuration alone.
 
