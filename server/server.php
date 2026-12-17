@@ -434,7 +434,7 @@ if($_REQUEST) {
 				}
 			
 			} else if ($mode=="debug") {
-			} else if ($mode=="commandout") { //if we sent an instant_command, then the ESP8266 will redirect any output it generates to sendRemoteData, sending the output in the "data" parameter
+			} else if (beginsWith(strtolower($mode), "commandout")) { //if we sent an instant_command, then the ESP8266 will redirect any output it generates to sendRemoteData, sending the output in the "data" parameter
 				//old way, back when we didn't have a command_log table:
 				//file_put_contents("instant_response_" . gvfw("device_id") . ".txt", $data, FILE_APPEND | LOCK_EX);
 				$commandText = getNumberAfterLastNewline($data, true);
@@ -501,7 +501,7 @@ if($_REQUEST) {
 					}
 					$out["devices"] = $rows;
 				}
-			} else if (strtolower($mode) == "getenergyinfo"){ //this gets critical SolArk data for possible use automating certain things
+			} else if (beginsWith(strtolower($mode), "getenergyinfo")){ //this gets critical SolArk data for possible use automating certain things
 				$energyInfo =  getMostRecentInverterRecord($tenant);// null; //getCurrentSolarDataFromCloud($tenant);
 				$out["energy_info"] = [];
 				if($energyInfo){
@@ -516,7 +516,7 @@ if($_REQUEST) {
 					}
 				}
 
-			} else if ($mode=="getMap"){ //an endpoint specifically for maps
+			} else if (beginsWith(strtolower($mode), "getmap")){ //an endpoint specifically for maps
 				$sql = "SELECT * from device_log WHERE latitude IS NOT NULL and latitude > 0 AND device_id=" . intval($deviceId) . "  ";
         		$sql .= buildRestOfSegmentedDataSql($formattedDateTime, "device_log_id"); 
 
@@ -528,7 +528,7 @@ if($_REQUEST) {
 					
 					$out["points"] = $subRows;
 				}
-			} else if ($mode=="getDeviceData" || $mode == "getInitialDeviceInfo") {
+			} else if (beginsWith(strtolower($mode), "getdevicedata")  || beginsWith(strtolower($mode), "getinitialdeviceinfo")) {
 				$deviceSql = "SELECT d.device_id, d.tenant_id, d.parsed_data_disposition, d.name, location_name, d.device_type_id, architecture FROM device d LEFT JOIN device_type dt ON d.device_type_id=dt.device_type_id AND  d.tenant_id=dt.tenant_id  WHERE device_id = " . intval($deviceId);
 				$getDeviceResult = mysqli_query($conn, $deviceSql);
 				if($getDeviceResult) {
@@ -541,12 +541,12 @@ if($_REQUEST) {
 					$architecture = deDelimitify($deviceRow["architecture"]);
 					$out["device"] = deDelimitify($deviceName);
 				}
-			} else if ($mode=="getOfficialWeatherData") {
+			} else if (beginsWith(strtolower($mode), "getofficialweatherdata")) {
 				$sql = "SELECT latitude, longitude  FROM device  WHERE device_id =" . intval($deviceId);
 				$getDeviceResult = mysqli_query($conn, $sql);
 				$credential = getCredential($tenant, "openweather");
         //var_dump($credential);
-        $apiKey = $credential["password"];
+       			$apiKey = $credential["password"];
 				if($getDeviceResult) {
 					$deviceRow = mysqli_fetch_array($getDeviceResult);
 					$latitudeForApi = $deviceRow["latitude"];
@@ -555,7 +555,7 @@ if($_REQUEST) {
 				if($latitudeForApi  && $longitudeForApi && $apiKey) {
 					$out["official_weather"] = getWeatherDataByCoordinates($latitudeForApi, $longitudeForApi, $apiKey);
 				}
-			} else if ($mode==="getEarliestRecorded") {
+			} else if (beginsWith(strtolower($mode), "getearliestrecorded")) {
 				$tableName = filterStringForSqlEntities(gvfw("table"), true);
 				$sql = "SELECT MIN(recorded) AS recorded FROM " . $tableName . " WHERE 1=1 ";
 				if($tenant && $tableName != 'device_log') {
@@ -571,7 +571,7 @@ if($_REQUEST) {
 				}
 				$out["sql"] = $sql;
 				$out["error"] = $error;
-			} else if ($mode=="getInverterData") {
+			} else if (beginsWith(strtolower($mode), "getinverterdata")) {
 				if(!$conn) {
 					$out = ["error"=>"bad database connection"];
 				} else {
@@ -584,7 +584,7 @@ if($_REQUEST) {
 						$result = mysqli_query($conn, $sql);
 						$error = mysqli_error($conn);
 						if($result && $canAccessData) {
-              $out["device_features"] = allDeviceFeatures($tenantId);
+              				$out["device_features"] = allDeviceFeatures($tenantId);
 							$out["weather_conditions"] = allWeatherConditions($tenantId);
 							$out["inverter_data"] = mysqli_fetch_all($result, MYSQLI_ASSOC);
 							$out["sql"] = $sql;
@@ -597,7 +597,7 @@ if($_REQUEST) {
 				}
 				$method  = "read";	
 
-			} else if ($mode=="getWeatherData") {
+			} else if (beginsWith(strtolower($mode), "getweatherdata")) {
 				if(!$conn) {
 					$out = ["error"=>"bad database connection"];
 				} else {
@@ -629,7 +629,7 @@ if($_REQUEST) {
 				$method  = "read";	
 			} 
 			
-			if ($mode == "saveData" || count($multipleSensorArray) > 0) { //save data
+			if (beginsWith(strtolower($mode), "savedata") || count($multipleSensorArray) > 0) { //save data
 				//echo "saveDate or multipleSensorArray";
 				//either we have a conventional saveData or we saved energy data and there is also weather data to save
 				//test url;:
@@ -663,103 +663,104 @@ if($_REQUEST) {
 				$weatherRecordCounter = 0;
 				$doNotSaveBecauseNoData = true;
 				foreach($multipleSensorArray  as $sensorDataString) { //if there is a ! in the weatherInfoString, 
+					$weatherSql = "";
 					$arrWeatherData = explode("*", $sensorDataString);
 					if(count($arrWeatherData) > 1) { //it's possible the $weatherInfoString began with a !, meaning the first weather record is technically empty
-            if(count($arrWeatherData) == 4 && $arrWeatherData[2] == "special") {
-              //special hack to update messages
-              //var_dump($_REQUEST);
-              //var_dump($arrWeatherData);
-              setMessageReceived($arrWeatherData[1], $loraId, $deviceId, $manufactureId); 
-            } else {
-              $temperature = mergeWeatherDatum($consolidateAllSensorsToOneRecord, $temperature, $arrWeatherData, "temperature", $deviceId, $tenantId);
-              $pressure = mergeWeatherDatum($consolidateAllSensorsToOneRecord, $pressure, $arrWeatherData, "pressure", $deviceId, $tenantId);
-              $humidity = mergeWeatherDatum($consolidateAllSensorsToOneRecord, $humidity, $arrWeatherData, "humidity", $deviceId, $tenantId);
-              $gasMetric = mergeWeatherDatum($consolidateAllSensorsToOneRecord, $gasMetric, $arrWeatherData, "gas_metric", $deviceId, $tenantId);
-              $windDirection = mergeWeatherDatum($consolidateAllSensorsToOneRecord, $windDirection, $arrWeatherData, "wind_direction", $deviceId, $tenantId);
-              $windSpeed = mergeWeatherDatum($consolidateAllSensorsToOneRecord, $windSpeed, $arrWeatherData, "wind_speed", $deviceId, $tenantId);
-              $windIncrement = mergeWeatherDatum($consolidateAllSensorsToOneRecord, $windIncrement, $arrWeatherData, "wind_increment", $deviceId, $tenantId);
-              $precipitation = mergeWeatherDatum($consolidateAllSensorsToOneRecord, $precipitation, $arrWeatherData, "precipitation", $deviceId, $tenantId);
-                          
-              $radiationCount = mergeWeatherDatum($consolidateAllSensorsToOneRecord, $radiationCount, $arrWeatherData, "radiation_count", $deviceId, $tenantId);
-              $lightningCount = mergeWeatherDatum($consolidateAllSensorsToOneRecord, $lightningCount, $arrWeatherData, "lightning_count", $deviceId, $tenantId);
-              $illumination = mergeWeatherDatum($consolidateAllSensorsToOneRecord, $illumination, $arrWeatherData, "illumination", $deviceId, $tenantId);
-              $colorMetric = mergeWeatherDatum($consolidateAllSensorsToOneRecord, $colorMetric, $arrWeatherData, "color_metric", $deviceId, $tenantId);
-   
-              $reserved1 = mergeWeatherDatum($consolidateAllSensorsToOneRecord, $reserved1, $arrWeatherData, "reserved1", $deviceId, $tenantId);
-              $reserved2 = mergeWeatherDatum($consolidateAllSensorsToOneRecord, $reserved2, $arrWeatherData, "reserved2", $deviceId, $tenantId);
-              $reserved3 = mergeWeatherDatum($consolidateAllSensorsToOneRecord, $reserved3, $arrWeatherData, "reserved3", $deviceId, $tenantId);
-              $reserved4 = mergeWeatherDatum($consolidateAllSensorsToOneRecord, $reserved4, $arrWeatherData, "reserved4", $deviceId, $tenantId);
-              $sensorId = mergeWeatherDatum($consolidateAllSensorsToOneRecord, $sensorId, $arrWeatherData, "sensor_id");
-              //$twelveVoltBatteryVoltage = mergeWeatherDatum($consolidateAllSensorsToOneRecord, $twelveVoltBatteryVoltage, $arrWeatherData, 16);
-              if($consolidateAllSensorsToOneRecord){
-                $deviceFeatureId = "NULL";
-              } else {
-                if(count($arrWeatherData)>17) {
-                  $deviceFeatureId = $arrWeatherData[17];
-                } else {
-                  $deviceFeatureId = "NULL";
-                }
-              }
-              if($deviceFeatureId == ""){
-                $deviceFeatureId = "NULL";
-              }
-              //sensorName is $arrWeatherData[14] -- not used here
-              //i put $consolidateAllSensorsToOneRecord on the sensor record so that some sensors could be separate and then later ones could be consolidated
-              $consolidateAllSensorsToOneRecord = mergeWeatherDatum($consolidateAllSensorsToOneRecord, $consolidateAllSensorsToOneRecord, $arrWeatherData, "consolidate");
+						if(count($arrWeatherData) == 4 && $arrWeatherData[2] == "special") {
+						//special hack to update messages
+						//var_dump($_REQUEST);
+						//var_dump($arrWeatherData);
+						setMessageReceived($arrWeatherData[1], $loraId, $deviceId, $manufactureId); 
+						} else {
+						$temperature = mergeWeatherDatum($consolidateAllSensorsToOneRecord, $temperature, $arrWeatherData, "temperature", $deviceId, $tenantId);
+						$pressure = mergeWeatherDatum($consolidateAllSensorsToOneRecord, $pressure, $arrWeatherData, "pressure", $deviceId, $tenantId);
+						$humidity = mergeWeatherDatum($consolidateAllSensorsToOneRecord, $humidity, $arrWeatherData, "humidity", $deviceId, $tenantId);
+						$gasMetric = mergeWeatherDatum($consolidateAllSensorsToOneRecord, $gasMetric, $arrWeatherData, "gas_metric", $deviceId, $tenantId);
+						$windDirection = mergeWeatherDatum($consolidateAllSensorsToOneRecord, $windDirection, $arrWeatherData, "wind_direction", $deviceId, $tenantId);
+						$windSpeed = mergeWeatherDatum($consolidateAllSensorsToOneRecord, $windSpeed, $arrWeatherData, "wind_speed", $deviceId, $tenantId);
+						$windIncrement = mergeWeatherDatum($consolidateAllSensorsToOneRecord, $windIncrement, $arrWeatherData, "wind_increment", $deviceId, $tenantId);
+						$precipitation = mergeWeatherDatum($consolidateAllSensorsToOneRecord, $precipitation, $arrWeatherData, "precipitation", $deviceId, $tenantId);
+									
+						$radiationCount = mergeWeatherDatum($consolidateAllSensorsToOneRecord, $radiationCount, $arrWeatherData, "radiation_count", $deviceId, $tenantId);
+						$lightningCount = mergeWeatherDatum($consolidateAllSensorsToOneRecord, $lightningCount, $arrWeatherData, "lightning_count", $deviceId, $tenantId);
+						$illumination = mergeWeatherDatum($consolidateAllSensorsToOneRecord, $illumination, $arrWeatherData, "illumination", $deviceId, $tenantId);
+						$colorMetric = mergeWeatherDatum($consolidateAllSensorsToOneRecord, $colorMetric, $arrWeatherData, "color_metric", $deviceId, $tenantId);
+			
+						$reserved1 = mergeWeatherDatum($consolidateAllSensorsToOneRecord, $reserved1, $arrWeatherData, "reserved1", $deviceId, $tenantId);
+						$reserved2 = mergeWeatherDatum($consolidateAllSensorsToOneRecord, $reserved2, $arrWeatherData, "reserved2", $deviceId, $tenantId);
+						$reserved3 = mergeWeatherDatum($consolidateAllSensorsToOneRecord, $reserved3, $arrWeatherData, "reserved3", $deviceId, $tenantId);
+						$reserved4 = mergeWeatherDatum($consolidateAllSensorsToOneRecord, $reserved4, $arrWeatherData, "reserved4", $deviceId, $tenantId);
+						$sensorId = mergeWeatherDatum($consolidateAllSensorsToOneRecord, $sensorId, $arrWeatherData, "sensor_id");
+						//$twelveVoltBatteryVoltage = mergeWeatherDatum($consolidateAllSensorsToOneRecord, $twelveVoltBatteryVoltage, $arrWeatherData, 16);
+						if($consolidateAllSensorsToOneRecord){
+							$deviceFeatureId = "NULL";
+						} else {
+							if(count($arrWeatherData)>17) {
+							$deviceFeatureId = $arrWeatherData[17];
+							} else {
+							$deviceFeatureId = "NULL";
+							}
+						}
+						if($deviceFeatureId == ""){
+							$deviceFeatureId = "NULL";
+						}
+						//sensorName is $arrWeatherData[14] -- not used here
+						//i put $consolidateAllSensorsToOneRecord on the sensor record so that some sensors could be separate and then later ones could be consolidated
+						$consolidateAllSensorsToOneRecord = mergeWeatherDatum($consolidateAllSensorsToOneRecord, $consolidateAllSensorsToOneRecord, $arrWeatherData, "consolidate");
 
-              //die("x" . $consolidateAllSensorsToOneRecord);
-              $deviceDigest = getDigestBitmask($tenant); 
-              $weatherConditionId = getCurrentWeatherConditionId($tenant);
-              $weatherSql = "INSERT INTO 
-              device_log(device_id, device_feature_id, recorded, 
-                temperature, pressure, humidity, 
-                gas_metric, 
-                wind_direction,  wind_speed, wind_increment, 
-                precipitation, 
-                reserved1, reserved2, reserved3, reserved4,
-                sensor_id, weather_condition_id, digest, voltage, ampage, latitude, longitude, elevation, velocity, uncertainty, millis, slave_millis, data_hash, payload) 
-              VALUES (" . 
-              mysqli_real_escape_string($conn, $deviceId) . "," .
-              mysqli_real_escape_string($conn, $deviceFeatureId) . ",'" .  
-              mysqli_real_escape_string($conn, $storageDateTime)  . "'," . 
-              mysqli_real_escape_string($conn, $temperature) . "," . 
-              mysqli_real_escape_string($conn, $pressure) . "," . 
-              mysqli_real_escape_string($conn, $humidity) . "," . 
-              mysqli_real_escape_string($conn, $gasMetric) . "," .  
-              mysqli_real_escape_string($conn, $windDirection) . "," .  
-              mysqli_real_escape_string($conn, $windSpeed) . "," .  
-              mysqli_real_escape_string($conn, $windIncrement) . "," .
-              mysqli_real_escape_string($conn, $precipitation) . "," .  
-              mysqli_real_escape_string($conn, $reserved1) . "," .  
-              mysqli_real_escape_string($conn, $reserved2) . "," .  
-              mysqli_real_escape_string($conn, $reserved3) . "," .  
-              mysqli_real_escape_string($conn, $reserved4) . "," .  
-              mysqli_real_escape_string($conn, $sensorId) . "," .
-              $weatherConditionId . "," .
-              $deviceDigest . "," .
-              mysqli_real_escape_string($conn, $measuredVoltage)  . "," .
-              mysqli_real_escape_string($conn, floatval($measuredAmpage))  . "," .
-              mysqli_real_escape_string($conn, $latitude)  . "," .
-              mysqli_real_escape_string($conn, $longitude) . "," .
-              mysqli_real_escape_string($conn, $elevation) . "," .
-              mysqli_real_escape_string($conn, $velocity) . "," .
-              mysqli_real_escape_string($conn, $uncertainty) . "," .
-              mysqli_real_escape_string($conn, abs(intval($millis) & 0xFFFFFFFF))  . "," .
-              mysqli_real_escape_string($conn, abs(intval($slaveMillis)  & 0xFFFFFFFF))  . ",'" .
-              mysqli_real_escape_string($conn, $hashedData) . "','" .
-              mysqli_real_escape_string($conn, $payload) .  
-              "')";
+							//die("x" . $consolidateAllSensorsToOneRecord);
+							$deviceDigest = getDigestBitmask($tenant); 
+							$weatherConditionId = getCurrentWeatherConditionId($tenant);
+							$weatherSql = "INSERT INTO 
+							device_log(device_id, device_feature_id, recorded, 
+								temperature, pressure, humidity, 
+								gas_metric, 
+								wind_direction,  wind_speed, wind_increment, 
+								precipitation, 
+								reserved1, reserved2, reserved3, reserved4,
+								sensor_id, weather_condition_id, digest, voltage, ampage, latitude, longitude, elevation, velocity, uncertainty, millis, slave_millis, data_hash, payload) 
+							VALUES (" . 
+							mysqli_real_escape_string($conn, $deviceId) . "," .
+							mysqli_real_escape_string($conn, $deviceFeatureId) . ",'" .  
+							mysqli_real_escape_string($conn, $storageDateTime)  . "'," . 
+							mysqli_real_escape_string($conn, $temperature) . "," . 
+							mysqli_real_escape_string($conn, $pressure) . "," . 
+							mysqli_real_escape_string($conn, $humidity) . "," . 
+							mysqli_real_escape_string($conn, $gasMetric) . "," .  
+							mysqli_real_escape_string($conn, $windDirection) . "," .  
+							mysqli_real_escape_string($conn, $windSpeed) . "," .  
+							mysqli_real_escape_string($conn, $windIncrement) . "," .
+							mysqli_real_escape_string($conn, $precipitation) . "," .  
+							mysqli_real_escape_string($conn, $reserved1) . "," .  
+							mysqli_real_escape_string($conn, $reserved2) . "," .  
+							mysqli_real_escape_string($conn, $reserved3) . "," .  
+							mysqli_real_escape_string($conn, $reserved4) . "," .  
+							mysqli_real_escape_string($conn, $sensorId) . "," .
+							$weatherConditionId . "," .
+							$deviceDigest . "," .
+							mysqli_real_escape_string($conn, $measuredVoltage)  . "," .
+							mysqli_real_escape_string($conn, floatval($measuredAmpage))  . "," .
+							mysqli_real_escape_string($conn, $latitude)  . "," .
+							mysqli_real_escape_string($conn, $longitude) . "," .
+							mysqli_real_escape_string($conn, $elevation) . "," .
+							mysqli_real_escape_string($conn, $velocity) . "," .
+							mysqli_real_escape_string($conn, $uncertainty) . "," .
+							mysqli_real_escape_string($conn, abs(intval($millis) & 0xFFFFFFFF))  . "," .
+							mysqli_real_escape_string($conn, abs(intval($slaveMillis)  & 0xFFFFFFFF))  . ",'" .
+							mysqli_real_escape_string($conn, $hashedData) . "','" .
+							mysqli_real_escape_string($conn, $payload) .  
+							"')";
 						}
 					}
-          if($latitude != "null"  && $latitude != "") {
-            $doNotSaveBecauseNoData = false;
-          }
+					if($latitude != "null"  && $latitude != "") {
+						$doNotSaveBecauseNoData = false;
+					}
 					for($datumCounter = 0; $datumCounter < 10; $datumCounter++){
 						if(count($arrWeatherData)> $datumCounter){
 							$testValue = $arrWeatherData[$datumCounter];
 							if(strtolower($testValue) != "null" && $testValue != "" && strtolower($testValue) != "nan"){
  
-                  $doNotSaveBecauseNoData = false;
+                  				$doNotSaveBecauseNoData = false;
 								
 								//echo $datumCounter . ": " . $testValue . ", should now be false<BR>";
 							} else {
@@ -771,15 +772,17 @@ if($_REQUEST) {
 					if(!$doNotSaveBecauseNoData) { //if sensors are all null, do not attempt to store!
 						//echo $weatherSql;
 						if(intval($consolidateAllSensorsToOneRecord) != 1 || $weatherRecordCounter == count($multipleSensorArray) - 1) {
-              if($deviceId ==1) {
-                logSql("weird data:" .  $data);
-              }
-							$result = mysqli_query($conn, $weatherSql);
-							$error = mysqli_error($conn);
-							if($error != ""){
-								$badSql = $weatherSql;
-								//echo "bad" . $weatherSql;
-								logSql("bad weather data save sql:" .  $weatherSql);
+							if($deviceId ==1) {
+								logSql("weird data:" .  $data);
+							}
+							if($weatherSql != "") {
+								$result = mysqli_query($conn, $weatherSql);
+								$error = mysqli_error($conn);
+								if($error != ""){
+									$badSql = $weatherSql;
+									//echo "bad" . $weatherSql;
+									logSql("bad weather data save sql:" .  $weatherSql);
+								}
 							}
 						}
 					} else {
@@ -790,15 +793,15 @@ if($_REQUEST) {
 				$method  = "saveWeatherData";
 				
 				if($manufactureId) {
-          //so we can send any pending message
-          $out["messages"] = getMessagesForLoRa($tenantId);
+					//so we can send any pending message
+					$out["messages"] = getMessagesForLoRa($tenantId);
 				} else {
-          //this will overwrite $out that was set earlier. should revisit!!
-          $out =  addNodeIfPresent(addNodeIfPresent(Array("message" => "done", "method"=>$method), "error", $error), "sql", $badSql);
+					//this will overwrite $out that was set earlier. should revisit!!
+					$out =  addNodeIfPresent(addNodeIfPresent(Array("message" => "done", "method"=>$method), "error", $error), "sql", $badSql);
 				}
 			}
 	 
-			if($mode == "getInitialDeviceInfo" ) { //return a double-delimited string of additional sensors, etc. this one begins with a "*" so we can identify it in the ESP8266. it will be the first data requested by the remote control
+			if(beginsWith(strtolower($mode), "getinitialdeviceinfo")) { //return a double-delimited string of additional sensors, etc. this one begins with a "*" so we can identify it in the ESP8266. it will be the first data requested by the remote control
 				$outString = "*" . deDelimitify($deviceName) . "*" . deDelimitify($architecture);
 				$sensorSql = "SELECT  f.name, pin_number, power_pin, sensor_type, sensor_sub_type, via_i2c_address, device_feature_id 
 					FROM device_feature f 
@@ -818,12 +821,13 @@ if($_REQUEST) {
 				}
 				//set this at the beginning of a device session so it can be used to auth non-polling actions later
 				if($encryptedKey2 != ""){
-          $updateSql = "UPDATE device SET last_known_key='" . mysqli_real_escape_string($conn, $encryptedKey2)  . "' WHERE device_id=" . $deviceId;
-          mysqli_query($conn, $updateSql);
+					$updateSql = "UPDATE device SET last_known_key='" . mysqli_real_escape_string($conn, $encryptedKey2)  . "' WHERE device_id=" . $deviceId;
+					mysqli_query($conn, $updateSql);
 				}
 				die($outString);
-			} else if($mode == "getDeviceData" || $mode == "saveData") {
-				if($saveDeviceInfo) {			
+			} else if(beginsWith(strtolower($mode), "getdevicedata") || beginsWith(strtolower($mode), "savedata")) {
+				if($saveDeviceInfo) {		
+		 
 					if(strpos($ipAddress, " ") > 0){ //was getting crap from some esp8266s here
 						$ipAddress = explode(" ", $ipAddress)[0];
 					}
