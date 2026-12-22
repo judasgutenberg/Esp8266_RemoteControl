@@ -309,12 +309,6 @@ void maintainWebSocket() {
   // library handles it automatically
 }
 
-//ESP8266's home page:----------------------------------------------------
-void handleRoot(){
- String s = MAIN_page; //Read HTML contents
- server.send(200, "text/html", s); //Send web page
-}
-
 void lookupLocalPowerData(){//sets the globals with the current reading from the ina219
   if(ci[INA219_ADDRESS] < 1) { //if we don't have a ina219 then do not bother
     return;
@@ -676,11 +670,6 @@ void startWeatherSensors(int sensorIdLocal, int sensorSubTypeLocal, int i2c, int
     }
   }
   sensorObjectCursor[String(sensorIdLocal)] = objectCursor + 1;//we keep track of how many of a particular ci[SENSOR_ID] we use
-}
-
-void handleWeatherData() {
-  String transmissionString = weatherDataString(ci[SENSOR_ID], ci[SENSOR_SUB_TYPE], ci[SENSOR_DATA_PIN], ci[SENSOR_POWER_PIN], ci[SENSOR_I2C], NULL, 0, deviceName, nullptr, ci[CONSOLIDATE_ALL_SENSORS_TO_ONE_RECORD]);
-  server.send(200, "text/plain", transmissionString); //Send values only to client ajax request
 }
 
 void compileAndSendDeviceData(const String& weatherData, const String& whereWhenData, const String& powerData, bool doPinCursorChanges, uint16_t fRAMOrdinal) {
@@ -2247,6 +2236,85 @@ int splitAndParseInts(const char* input, int* outputArray, int maxCount) {
   return count;
 }
 
+////////////////////////////////////////////
+//web endpoints
+///////////////////////////////////////////
+//ESP8266's home page:----------------------------------------------------
+void handleRoot(){
+ String s = MAIN_page; //Read HTML contents
+ server.send(200, "text/html", s); //Send web page
+}
+
+void handleWeatherData() {
+  String transmissionString = weatherDataString(ci[SENSOR_ID], ci[SENSOR_SUB_TYPE], ci[SENSOR_DATA_PIN], ci[SENSOR_POWER_PIN], ci[SENSOR_I2C], NULL, 0, deviceName, nullptr, ci[CONSOLIDATE_ALL_SENSORS_TO_ONE_RECORD]);
+  server.send(200, "text/plain", transmissionString); //Send values only to client ajax request
+}
+
+void localShowData() {
+  if(millis() - localChangeTime < 1000) {
+    return;
+  }
+  String out = "{\"device\":\"" + deviceName + "\", \"pins\": [";
+  for (int i = 0; i < pinMap.size(); i++) {
+    out = out + "{\"id\": \"" + pinList[i] +  "\",\"name\": \"" + pinName[i] +  "\", \"value\": \"" + (String)pinMap[pinList[i]] + "\"}";
+    if(i < pinMap.size()-1) {
+      out = out + ", ";
+    }
+  }
+  out += "]}";
+  server.send(200, "text/plain", out); 
+}
+
+void webDiagnostics() {
+    String response = "";
+    response += "Free heap: ";
+    response += ESP.getFreeHeap();
+    response += "\nLargest block: ";
+    response += ESP.getMaxFreeBlockSize();
+    response += "\nHeap fragmentation: ";
+    response += ESP.getHeapFragmentation();
+    response += "\nWiFi status: ";
+    response += WiFi.status();
+    server.send(200, "text/plain", response);
+}
+
+
+//this is the easiest way I could find to read querystring parameters on an ESP8266. ChatGPT was suprisingly unhelpful
+void localSetData() {
+  localChangeTime = millis();
+  String id = "";
+  int onValue = 0;
+  for (int i = 0; i < server.args(); i++) {
+    if(server.argName(i) == "id") {
+      id = server.arg(i);
+      textOut(id);
+      textOut( " : ");
+    } else if (server.argName(i) == "on") {
+      onValue = (int)(server.arg(i) == "1");  
+    } else if (server.argName(i) == "ipaddress") {
+      ipAddressAffectingChange = (String)server.arg(i);  
+    }
+    textOut(String(onValue));
+    textOut("\n");
+  } 
+  for (int i = 0; i < pinMap.size(); i++) {
+    String key = pinList[i];
+    textOut(key);
+    textOut(" ?= ");
+    textOut(String(id) + "\n");
+    if(key == id) {
+      pinMap.erase(key);
+      pinMap[key] = onValue;
+      if(ci[DEBUG] > 1) {
+        textOut(F("LOCAL SOURCE TRUE :"));
+        textOut(String(onValue));
+      }
+      localSource = true; //sets the NodeMCU into a mode it cannot get out of until the server sends back confirmation it got the data
+    }
+  }
+  server.send(200, "text/plain", "Data received");
+}
+
 //SETUP----------------------------------------------------
 void setup(){
   bool useHardcodedConfig = false;
@@ -2359,6 +2427,8 @@ void setup(){
   server.on("/readLocalData", localShowData);
   server.on("/weatherdata", handleWeatherData);
   server.on("/writeLocalData", localSetData);
+  server.on("/diagnostics", webDiagnostics);
+  
   server.onNotFound(handleFileRequest);
   server.begin(); 
   textOut("HTTP server started\n");
@@ -2781,57 +2851,6 @@ void sleepForSeconds(int seconds) {
         delay(10); // Short delays allow CPU to periodically enter light sleep
     }
     // GPIO states are preserved during this periodd
-}
-
-//this is the easiest way I could find to read querystring parameters on an ESP8266. ChatGPT was suprisingly unhelpful
-void localSetData() {
-  localChangeTime = millis();
-  String id = "";
-  int onValue = 0;
-  for (int i = 0; i < server.args(); i++) {
-    if(server.argName(i) == "id") {
-      id = server.arg(i);
-      textOut(id);
-      textOut( " : ");
-    } else if (server.argName(i) == "on") {
-      onValue = (int)(server.arg(i) == "1");  
-    } else if (server.argName(i) == "ipaddress") {
-      ipAddressAffectingChange = (String)server.arg(i);  
-    }
-    textOut(String(onValue));
-    textOut("\n");
-  } 
-  for (int i = 0; i < pinMap.size(); i++) {
-    String key = pinList[i];
-    textOut(key);
-    textOut(" ?= ");
-    textOut(String(id) + "\n");
-    if(key == id) {
-      pinMap.erase(key);
-      pinMap[key] = onValue;
-      if(ci[DEBUG] > 1) {
-        textOut(F("LOCAL SOURCE TRUE :"));
-        textOut(String(onValue));
-      }
-      localSource = true; //sets the NodeMCU into a mode it cannot get out of until the server sends back confirmation it got the data
-    }
-  }
-  server.send(200, "text/plain", "Data received");
-}
-
-void localShowData() {
-  if(millis() - localChangeTime < 1000) {
-    return;
-  }
-  String out = "{\"device\":\"" + deviceName + "\", \"pins\": [";
-  for (int i = 0; i < pinMap.size(); i++) {
-    out = out + "{\"id\": \"" + pinList[i] +  "\",\"name\": \"" + pinName[i] +  "\", \"value\": \"" + (String)pinMap[pinList[i]] + "\"}";
-    if(i < pinMap.size()-1) {
-      out = out + ", ";
-    }
-  }
-  out += "]}";
-  server.send(200, "text/plain", out); 
 }
 
 void printHexBytes(uint32_t value) {
