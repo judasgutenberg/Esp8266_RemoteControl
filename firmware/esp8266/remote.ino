@@ -22,6 +22,7 @@
 #include <ESP8266WiFi.h>
 #include <WiFiClient.h>
 #include <ESP8266WebServer.h>
+#include <uri/UriBraces.h>
 #include <ESP8266HTTPClient.h>
 #include <ESP8266httpUpdate.h>
 #include <IRremoteESP8266.h>
@@ -2250,21 +2251,6 @@ void handleWeatherData() {
   server.send(200, "text/plain", transmissionString); //Send values only to client ajax request
 }
 
-void localShowData() {
-  if(millis() - localChangeTime < 1000) {
-    return;
-  }
-  String out = "{\"device\":\"" + deviceName + "\", \"pins\": [";
-  for (int i = 0; i < pinMap.size(); i++) {
-    out = out + "{\"id\": \"" + pinList[i] +  "\",\"name\": \"" + pinName[i] +  "\", \"value\": \"" + (String)pinMap[pinList[i]] + "\"}";
-    if(i < pinMap.size()-1) {
-      out = out + ", ";
-    }
-  }
-  out += "]}";
-  server.send(200, "text/plain", out); 
-}
-
 void webDiagnostics() {
     String response = "";
     response += "Free heap: ";
@@ -2313,6 +2299,47 @@ void localSetData() {
     }
   }
   server.send(200, "text/plain", "Data received");
+}
+
+void localShowData() {
+  if(millis() - localChangeTime < 1000) {
+    return;
+  }
+  String out = "{\"device\":\"" + deviceName + "\", \"pins\": [";
+  for (int i = 0; i < pinMap.size(); i++) {
+    out = out + "{\"id\": \"" + pinList[i] +  "\",\"name\": \"" + pinName[i] +  "\", \"value\": \"" + (String)pinMap[pinList[i]] + "\"}";
+    if(i < pinMap.size()-1) {
+      out = out + ", ";
+    }
+  }
+  out += "]}";
+  server.send(200, "text/plain", out); 
+}
+
+void handleGetConfig() {
+    String val = server.pathArg(0); // Gets value after slash
+    int num = val.toInt();  
+    String value = "";
+    if(num >= CONFIG_STRING_COUNT) {
+      value = String(ci[num]);
+    } else {
+      value = String(cs[num]);
+    }
+    server.send(200, "text/plain", "Value: " + value);
+ }
+
+void handleSetConfig() {
+  String loc = server.pathArg(0); // Gets value after slash
+  int location = loc.toInt();  
+  String val = server.pathArg(1); // Gets value after slash
+  if(location >= CONFIG_STRING_COUNT) {
+    ci[location] = val.toInt();  
+  } else {
+    char buffer[50];    
+    val.toCharArray(buffer, sizeof(buffer));
+    cs[location] = strdup(buffer); 
+  }
+  server.send(200, "text/plain", "Config " + loc + " set to " + String(val));
 }
 
 //SETUP----------------------------------------------------
@@ -2428,7 +2455,9 @@ void setup(){
   server.on("/weatherdata", handleWeatherData);
   server.on("/writeLocalData", localSetData);
   server.on("/diagnostics", webDiagnostics);
-  
+  server.on("/reboot", rebootEsp); //handy reboot 
+  server.on(UriBraces("/get/{}"), handleGetConfig);
+  server.on(UriBraces("/set/{}/{}"), handleSetConfig);
   server.onNotFound(handleFileRequest);
   server.begin(); 
   textOut("HTTP server started\n");
