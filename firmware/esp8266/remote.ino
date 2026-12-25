@@ -752,6 +752,7 @@ void compileAndSendDeviceData(const String& weatherData, const String& whereWhen
         ipToUse = ipAddressAffectingChange;
         changeSourceId = 1;
     }
+    ipAddressAffectingChange = "";
     // pin cursor update
     if (onePinAtATimeMode && doPinCursorChanges) {
         pinCursor++;
@@ -808,6 +809,7 @@ void wiFiConnect() {
         yield();
       }
       WiFi.begin(wifiSsid, wifiPassword);
+      WiFi.setSleepMode(WIFI_NONE_SLEEP);
       int wiFiSeconds = 0;
       bool initialAttemptPhase = true;
       lastOfflineReconnectAttemptTime = millis();
@@ -826,6 +828,7 @@ void wiFiConnect() {
         if (now - lastOfflineReconnectAttemptTime > 10000) {
           WiFi.disconnect();
           WiFi.begin(wifiSsid, wifiPassword);
+          WiFi.setSleepMode(WIFI_NONE_SLEEP);
           lastOfflineReconnectAttemptTime = now;
           if(ci[DEBUG] > 1) {
             Serial.print("*");
@@ -871,6 +874,7 @@ void wiFiConnect() {
       yield(); // keep Wi-Fi background tasks alive
     }
     if (WiFi.status() == WL_CONNECTED) {
+      WiFi.setSleepMode(WIFI_NONE_SLEEP);
       connected = true;
       currentWifiIndex = (ssidIndex + 1) % NUM_WIFI_CREDENTIALS; // next SSID next time
       if(ci[DEBUG] > 1) {
@@ -2298,12 +2302,13 @@ void localSetData() {
       localSource = true; //sets the NodeMCU into a mode it cannot get out of until the server sends back confirmation it got the data
     }
   }
-  server.send(200, "text/plain", "Data received");
+  //server.send(200, "text/plain", "{\"result\":\"okay\"}");
+  localShowData();
 }
 
 void localShowData() {
   if(millis() - localChangeTime < 1000) {
-    return;
+    //return;
   }
   String out = "{\"device\":\"" + deviceName + "\", \"pins\": [";
   for (int i = 0; i < pinMap.size(); i++) {
