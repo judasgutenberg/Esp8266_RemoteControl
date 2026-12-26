@@ -328,8 +328,10 @@ if($_REQUEST) {
 					if($justGetDeviceInfo == '1'){
 						$specificPin = -1; //this should always be -1 if justGetDeviceInfo is 1
 					}
+					//if we have a non-zero $changeSourceId we need to remember not to update IP address!
+					$changeSourceId = arrayDefaultFailDown($extraInfo, 6, "NULL");
 				}
-				//don't care about changeSourceId either
+				
 			}
 			if(count($lines) > 7) {
 				$pinValuesKnownToDevice = explode("*", $lines[7]);
@@ -831,7 +833,11 @@ if($_REQUEST) {
 					if(strpos($ipAddress, " ") > 0){ //was getting crap from some esp8266s here
 						$ipAddress = explode(" ", $ipAddress)[0];
 					}
-					$deviceSql = "UPDATE device SET ip_address='" . $ipAddress . "', last_poll='" . $formattedDateTime  . "' ";
+					$ipClause = "";
+					if($changeSourceId == 0) {
+						$ipClause = "ip_address='" . $ipAddress . "', ";
+					}
+					$deviceSql = "UPDATE device SET " . $ipClause. "last_poll='" . $formattedDateTime  . "' ";
 					if($measuredVoltage){
 						$deviceSql .= ", voltage=" . $measuredVoltage;
 					}
@@ -1282,7 +1288,7 @@ if($_REQUEST) {
 				} else {
 					$pinName = $deviceDatum["pin_number"];
 				}
-				$nonJsonOutString .=  removeDelimiters($deviceDatum["name"]) . "*" . $pinName . "*" . intval($deviceDatum["value"]) .  "*" . intval($deviceDatum["can_be_analog"]) . "*" . $deviceDatum["ss"] . "|";
+				$nonJsonOutString .=  deDelimitify($deviceDatum["name"]) . "*" . $pinName . "*" . intval($deviceDatum["value"]) .  "*" . intval($deviceDatum["can_be_analog"]) . "*" . $deviceDatum["ss"] . "|";
 				}
 			}
 			$nonJsonOutString = substr($nonJsonOutString, 0, -1);
@@ -1290,7 +1296,7 @@ if($_REQUEST) {
 		
 		//new way to do it:
 		if($latestCommandData) {
-			$nonJsonOutString .= "!" . $latestCommandData["command_id"] . "|" . removeDelimiters($latestCommandData["command"], "_", "|!") . "|" . removeDelimiters($latestCommandData["value"], "_", "|!") . "|" . $latency . "!" .  $latestCommandData["command_log_id"];
+			$nonJsonOutString .= "!" . $latestCommandData["command_id"] . "|" . deDelimitify($latestCommandData["command"]) . "|" . deDelimitify($latestCommandData["value"]) . "|" . $latency . "!" .  $latestCommandData["command_log_id"];
 		} else {
 			$nonJsonOutString .= "!|||" . $latency;
 		}
@@ -1459,7 +1465,12 @@ function addNodeIfPresent($object, $key, $value){
 }
 
 function deDelimitify($inString){
-	return str_replace("!", "", str_replace("|", "", str_replace("*", "", $inString)));
+    $map = [
+        '!' => "\x1D",
+        '*' => "\x1E",
+        '|' => "\x1F",
+    ];
+    return strtr($inString, $map);
 }
 
 function getTenantById($tenantId){
