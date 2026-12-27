@@ -356,7 +356,10 @@ if($_REQUEST) {
 				////////
 
 			$out["transmission_timestamp"] = $transmissionTimestamp;
-			$out["backend_timestamp"] =  time();
+			
+			if(!endsWith($mode, "notimestamp")){
+				$out["backend_timestamp"] =  time();
+			}
 			//logSql("timediff: for device# " . $deviceId . ": " . intval(intval($transmissionTimestamp)-intval(time())));
 			if($mode=="logGpsData" && $deviceId > 0) {  //specifically for logging GPS data from the fieldlog app
 				$gpsData = explode("*", $lines[0]);
