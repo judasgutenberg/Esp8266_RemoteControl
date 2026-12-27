@@ -2321,6 +2321,11 @@ void localShowData() {
   server.send(200, "text/plain", out); 
 }
 
+void localParsedSerial() {
+  String out = joinValsOnDelimiter(serialParsedData, "*", MAX_PARSED_SERIAL_VALUES).c_str();
+  server.send(200, "text/plain", out); 
+}
+
 void handleGetConfig() {
     String val = server.pathArg(0); // Gets value after slash
     int num = val.toInt();  
@@ -2457,6 +2462,7 @@ void setup(){
   wiFiConnect();
   server.on("/", handleRoot);      //Displays a form where devices can be turned on and off and the outputs of sensors
   server.on("/readLocalData", localShowData);
+  server.on("/readparsedserial", localParsedSerial);
   server.on("/weatherdata", handleWeatherData);
   server.on("/writeLocalData", localSetData);
   server.on("/diagnostics", webDiagnostics);
