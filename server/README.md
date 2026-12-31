@@ -1,6 +1,6 @@
 ## Files for a Server
 
-These files are to be placed on a server running some sort of web daemon, PHP, and MySQL (or MariaSQL).  I like that tech stack because the setup is easy, the performance is fine, and the stack is mature enough that updates don't generally break things.
+These files are intended to be placed on a server running some sort of web daemon, PHP, and MySQL (or MariaSQL).  I like that tech stack because the setup is easy, the performance is fine, and the stack is mature enough that updates don't generally break things.
 
 The server does not have to run the Linux operating system unless you are planning on using utilities that depend on some shell scripts such as full_sql_backup.sh (though they could be made to work on non-Linux OSes).
 
